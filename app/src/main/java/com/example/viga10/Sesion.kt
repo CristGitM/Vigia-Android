@@ -1,5 +1,10 @@
 package com.example.viga10
 
+import com.example.viga10.ui.*
+import com.example.viga10.model.*
+import com.example.viga10.data.*
+import com.example.viga10.servicios.*
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.location.Location
@@ -26,7 +31,7 @@ private val io=CoroutineScope(SupervisorJob()+Dispatchers.IO).also { scope ->
 
 open class Sesion:ComponentActivity() {
     val baseDatos by lazy { Room.databaseBuilder(applicationContext,BaseDatosVigia::class.java,"vigia.db").addMigrations(migracionInforme,migracionNombres,migracionReloj).build() }
-    val repositorio by lazy { com.example.viga10.datos.RepositorioViajes(dao) }
+    val repositorio by lazy { com.example.viga10.data.RepositorioViajes(dao) }
     private val dao by lazy { baseDatos.viajes() }
     var preferencias by mutableStateOf<Preferences>(emptyPreferences())
     fun <T> guardarPreferencia(clave:Preferences.Key<T>,valor:T) {

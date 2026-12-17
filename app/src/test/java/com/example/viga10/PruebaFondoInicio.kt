@@ -1,5 +1,10 @@
 package com.example.viga10
 
+import com.example.viga10.ui.*
+import com.example.viga10.model.*
+import com.example.viga10.data.*
+import com.example.viga10.servicios.*
+
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

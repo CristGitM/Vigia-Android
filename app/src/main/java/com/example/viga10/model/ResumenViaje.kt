@@ -1,4 +1,6 @@
-package com.example.viga10
+package com.example.viga10.model
+
+import com.example.viga10.*
 
 import java.time.Instant
 import java.time.ZoneId

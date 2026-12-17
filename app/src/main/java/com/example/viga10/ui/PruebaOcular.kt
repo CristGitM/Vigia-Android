@@ -1,4 +1,9 @@
-package com.example.viga10
+package com.example.viga10.ui
+
+import com.example.viga10.*
+import com.example.viga10.data.*
+import com.example.viga10.model.*
+import com.example.viga10.servicios.*
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState

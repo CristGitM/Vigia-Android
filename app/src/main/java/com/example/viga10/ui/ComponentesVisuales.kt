@@ -1,4 +1,10 @@
-package com.example.viga10
+package com.example.viga10.ui
+import com.example.viga10.R
+
+import com.example.viga10.*
+import com.example.viga10.data.*
+import com.example.viga10.model.*
+import com.example.viga10.servicios.*
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -9,7 +15,7 @@ import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import com.example.viga10.datos.Historial
+import com.example.viga10.data.Historial
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.delay

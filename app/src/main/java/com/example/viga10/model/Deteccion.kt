@@ -1,4 +1,5 @@
-package com.example.viga10
+package com.example.viga10.model
+
 
 data class Ojos(val izquierdo:Float,val derecho:Float)
 data class Ajustes(val usarGeometria:Boolean=false,val l:Float=.7f,val r:Float=.7f,val espera:Long=1500)

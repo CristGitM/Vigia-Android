@@ -1,4 +1,6 @@
-package com.example.viga10
+package com.example.viga10.servicios
+
+import com.example.viga10.model.*
 
 import android.content.Context
 import android.graphics.*
