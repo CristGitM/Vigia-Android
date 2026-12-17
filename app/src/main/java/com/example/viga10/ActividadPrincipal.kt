@@ -60,7 +60,7 @@ class ActividadPrincipal:Sesion() {
             osmdroidTileCache=File(osmdroidBasePath,"tiles")
         }
         setContent {
-            val inicial by remember { preferenciasGuardadas.data }.collectAsState(initial=null)
+            val inicial by remember { modelo.opciones }.collectAsState(initial=null)
             var cargado by remember { mutableStateOf(false) }
             if(!cargado) {
                 inicial?.let { LaunchedEffect(Unit){ preferencias=it; cargado=true } }
@@ -132,7 +132,7 @@ class ActividadPrincipal:Sesion() {
     }
     @Composable fun Inicio(area:Modifier,desplazamiento:LazyListState){
         var reintento by rememberSaveable { mutableIntStateOf(0) }
-        val historial by remember(reintento){repositorio.historial()}.collectAsState(Historial.Cargando)
+        val historial by remember(reintento){modelo.historial()}.collectAsState(Historial.Cargando)
         Portada(area,desplazamiento,historial){reintento++}
     }
     @Composable fun FilaViaje(t:Viaje,cantidad:Int,abrir:()->Unit){

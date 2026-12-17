@@ -45,7 +45,7 @@ internal fun Viaje.tituloHistorial()=nombre?.takeIf{it.isNotBlank()} ?: when{
 @Composable fun ActividadPrincipal.ListaViajes(area:Modifier,lista:LazyListState){
     var intento by rememberSaveable {mutableIntStateOf(0)}
     var fallo by remember {mutableStateOf(false)}
-    val registros by remember(intento){repositorio.registros().catch{fallo=true}}.collectAsState(initial=null)
+    val registros by remember(intento){modelo.registros().catch{fallo=true}}.collectAsState(initial=null)
     val todos=registros.orEmpty()
     var filtro by rememberSaveable{mutableStateOf(FiltroViaje.TODOS)}
     var desde by rememberSaveable{mutableStateOf<Long?>(null)}
@@ -153,7 +153,7 @@ internal fun Viaje.tituloHistorial()=nombre?.takeIf{it.isNotBlank()} ?: when{
         }},confirmButton={
             TextButton({guardando=true;alcance.launch{
                 try{
-                    if(borrando)repositorio.borrar(t) else repositorio.renombrar(t.id,texto)
+                    if(borrando)modelo.borrar(t) else modelo.renombrar(t.id,texto)
                     cerrar()
                 }catch(e:Exception){error=true;guardando=false}
             }},enabled=!guardando){Text(if(borrando)"Eliminar" else "Guardar")}

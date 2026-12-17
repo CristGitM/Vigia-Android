@@ -155,7 +155,7 @@ import kotlinx.coroutines.launch
                         listOf("Sí","No","No sé").forEach{respuesta->
                             FilterChip(a.evaluacion==respuesta,{
                                 alcance.launch {
-                                    runCatching{repositorio.evaluar(a.id,respuesta)}.onFailure{
+                                    runCatching{modelo.evaluar(a.id,respuesta)}.onFailure{
                                         android.widget.Toast.makeText(this@ResumenInteractivo,"No se guardó la respuesta",1).show()
                                     }
                                 }

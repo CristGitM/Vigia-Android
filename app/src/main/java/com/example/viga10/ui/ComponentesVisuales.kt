@@ -168,7 +168,7 @@ internal enum class Icono { Logotipo, Ojo, Ubicacion, Carretera, Campana, Reprod
         hoy.isEmpty()->"0"
         else->{
             val cantidades=remember(hoy){
-                combine(hoy.map{repositorio.alertas(it.id)}){ grupos->
+                combine(hoy.map{modelo.alertas(it.id)}){ grupos->
                     grupos.sumOf { lista->lista.count{it.nivel=="Alarma" || it.nivel=="Aviso"} }
                 }
             }
@@ -204,7 +204,7 @@ internal enum class Icono { Logotipo, Ojo, Ubicacion, Carretera, Campana, Reprod
             Text("Últimos viajes",Modifier.padding(horizontal=18.dp),style=MaterialTheme.typography.titleLarge)
         }
         items(viajes.take(3),key={it.id}){viaje->
-            val eventos by remember(viaje.id){repositorio.alertas(viaje.id)}.collectAsState(emptyList())
+            val eventos by remember(viaje.id){modelo.alertas(viaje.id)}.collectAsState(emptyList())
             Box(Modifier.padding(horizontal=18.dp)){ FilaViaje(viaje,eventos.size){seleccionado=viaje;pantalla="Informe"} }
         }
         item("privacy"){

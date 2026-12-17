@@ -6,6 +6,8 @@ import com.example.viga10.data.*
 import com.example.viga10.servicios.*
 
 import android.Manifest
+import androidx.activity.viewModels
+import com.example.viga10.viewmodel.ViajeViewModel
 import android.content.pm.PackageManager
 import android.location.Location
 import android.media.*
@@ -23,13 +25,15 @@ import java.util.Locale
 fun ahora()=SystemClock.elapsedRealtime()
 fun reloj(ms:Long)="%02d:%02d:%02d".format(ms/3600000,ms/60000%60,ms/1000%60)
 open class Sesion:ComponentActivity() {
-    val repositorio by lazy { RepositorioViajes.abrir(applicationContext) }
-    var preferencias by mutableStateOf<Preferences>(emptyPreferences())
-    fun <T> guardarPreferencia(clave:Preferences.Key<T>,valor:T) {
-        preferencias=preferencias.toMutablePreferences().apply{this[clave]=valor}
-        escrituras.trySend { preferenciasGuardadas.edit { it[clave]=valor } }
-    }
-    var pantalla by mutableStateOf("Inicio")
+    val modelo by viewModels<ViajeViewModel>()
+    private val repositorio get()=modelo.repositorio
+    var preferencias:Preferences
+        get()=modelo.preferencias
+        set(valor){ modelo.preferencias=valor }
+    fun <T> guardarPreferencia(clave:Preferences.Key<T>,valor:T)=modelo.guardarPreferencia(clave,valor)
+    var pantalla:String
+        get()=modelo.pantalla
+        set(valor){ modelo.pantalla=valor }
     var etapa by mutableStateOf("")
     val simulacion get()=preferencias[modoSimulado]==true
     var puntosVisibles by mutableStateOf(true)
@@ -44,12 +48,22 @@ open class Sesion:ComponentActivity() {
         ajustes=nuevos
     }
     var diagnostico by mutableStateOf(false)
-    var puntoOrigen:Lugar?=null
-    var puntoDestino:Lugar?=null
-    var destino by mutableStateOf("")
-    var origen by mutableStateOf("")
+    var puntoOrigen:Lugar?
+        get()=modelo.puntoOrigen
+        set(valor){ modelo.puntoOrigen=valor }
+    var puntoDestino:Lugar?
+        get()=modelo.puntoDestino
+        set(valor){ modelo.puntoDestino=valor }
+    var destino:String
+        get()=modelo.destino
+        set(valor){ modelo.destino=valor }
+    var origen:String
+        get()=modelo.origen
+        set(valor){ modelo.origen=valor }
     var viaje by mutableStateOf<Viaje?>(null)
-    var seleccionado by mutableStateOf(Viaje())
+    var seleccionado:Viaje
+        get()=modelo.seleccionado
+        set(valor){ modelo.seleccionado=valor }
     var fotograma by mutableStateOf<Fotograma?>(null)
     var lectura by mutableStateOf(Lectura())
     var error by mutableStateOf("")
@@ -163,8 +177,7 @@ open class Sesion:ComponentActivity() {
     private fun decir(texto:String) { voz?.speak(texto,TextToSpeech.QUEUE_FLUSH,null,"guia") }
     fun restablecer(soloPerfil:Boolean){
         detenerAudio()
-        preferencias=preferencias.toMutablePreferences().apply{limpiarOpciones(soloPerfil)}
-        escrituras.trySend{preferenciasGuardadas.edit{it.limpiarOpciones(soloPerfil)}}
+        modelo.restablecer(soloPerfil)
     }
 
     fun detenerAudio(){
@@ -457,7 +470,7 @@ open class Sesion:ComponentActivity() {
     }
     override fun onCreate(estadoGuardado:Bundle?) {
         super.onCreate(estadoGuardado)
-        repositorio.recuperar()
+        modelo.prepararSesion()
         voz=TextToSpeech(this){ if(it==TextToSpeech.SUCCESS) vozDisponible=(voz?.setLanguage(Locale.forLanguageTag("es-ES"))?:-1)>=0 }
         lifecycleScope.launch { while(true){ if(pantalla=="Cámara") actualizarReloj(); delay(200) } }
     }

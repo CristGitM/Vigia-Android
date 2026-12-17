@@ -18,7 +18,7 @@ import java.io.File
 @Composable fun ActividadPrincipal.Informe(){
     val t=seleccionado
     val datos by remember(t.id){
-        kotlinx.coroutines.flow.combine(repositorio.puntos(t.id),repositorio.alertas(t.id),repositorio.interrupciones(t.id)){p,a,i->DatosInforme(p,a,i)}
+        modelo.informe(t.id)
     }.collectAsState(initial=null)
     val informe=datos?:run { LinearProgressIndicator(Modifier.fillMaxWidth()); return }
     val resumen=remember(t,informe){ResumenViaje(t,informe)}
@@ -65,7 +65,7 @@ import java.io.File
     var confirmar by remember{mutableStateOf(false)}
     TextButton({confirmar=true}){Text("Eliminar viaje")}
     if(confirmar) AlertDialog(onDismissRequest={confirmar=false},title={Text("¿Eliminar viaje y recorrido?")},confirmButton={
-        TextButton({repositorio.eliminar(t);pantalla="Historial"}){Text("Eliminar")}
+        TextButton({modelo.eliminar(t);pantalla="Historial"}){Text("Eliminar")}
     },dismissButton={TextButton({confirmar=false}){Text("Cancelar")}})
 }
 
