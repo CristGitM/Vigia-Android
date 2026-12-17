@@ -16,23 +16,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.datastore.preferences.core.*
 import androidx.lifecycle.lifecycleScope
-import androidx.room.Room
 import com.google.android.gms.location.*
 import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
 import java.util.Locale
 
 fun ahora()=SystemClock.elapsedRealtime()
 fun reloj(ms:Long)="%02d:%02d:%02d".format(ms/3600000,ms/60000%60,ms/1000%60)
-val escrituras=Channel<suspend ()->Unit>(Channel.UNLIMITED)
-private val io=CoroutineScope(SupervisorJob()+Dispatchers.IO).also { scope ->
-    scope.launch { for(task in escrituras) runCatching { task() }.onFailure { android.util.Log.e("Vigia","Error de almacenamiento",it) } }
-}
-
 open class Sesion:ComponentActivity() {
-    val baseDatos by lazy { Room.databaseBuilder(applicationContext,BaseDatosVigia::class.java,"vigia.db").addMigrations(migracionInforme,migracionNombres,migracionReloj).build() }
-    val repositorio by lazy { com.example.viga10.data.RepositorioViajes(dao) }
-    private val dao by lazy { baseDatos.viajes() }
+    val repositorio by lazy { RepositorioViajes.abrir(applicationContext) }
     var preferencias by mutableStateOf<Preferences>(emptyPreferences())
     fun <T> guardarPreferencia(clave:Preferences.Key<T>,valor:T) {
         preferencias=preferencias.toMutablePreferences().apply{this[clave]=valor}
@@ -97,7 +88,7 @@ open class Sesion:ComponentActivity() {
         val t=viaje?:return
         val p=punto?.takeIf { ahora()-it.tiempo<15000 }
         val reinicio=Alerta(idViaje=t.id,tiempo=t.transcurrido,duracion=0,nivel="Reinicio",latitud=p?.latitud,longitud=p?.longitud,velocidad=p?.velocidad)
-        escrituras.trySend { dao.guardar(reinicio) }
+        repositorio.guardar(reinicio)
         reinicioHasta=ahora()+900L
         if(error.isNotEmpty()) error=""
     }
@@ -264,7 +255,7 @@ open class Sesion:ComponentActivity() {
         ajustes=configuracion()
         val t=Viaje(inicioReloj=if(simulacion) null else iniciado,destino=if(simulacion) "" else destino,origen=if(simulacion) "" else origen,simulacion=simulacion)
         viaje=t
-        escrituras.trySend { dao.guardar(t) }
+        repositorio.guardar(t)
         cambiar("Viaje")
         emitirSonido()
         localizar()
@@ -324,7 +315,7 @@ open class Sesion:ComponentActivity() {
                 else Alerta(id=anteriorDato?.id?:generarId(),idViaje=t.id,tiempo=t.transcurrido,duracion=r.duracion,nivel=nivel,latitud=p?.latitud,longitud=p?.longitud,velocidad=p?.velocidad)
             if(nivel=="Alarma" && anteriorDato?.nivel!="Alarma") totalAlarmas++
             evento=a
-            escrituras.trySend { dao.guardar(a) }
+            repositorio.guardar(a)
             if(anteriorDato==null && nivel=="Aviso") emitirSonido()
         }
         if(r.alarma && n-ultimoSonido>=1050) { emitirSonido(true); ultimoSonido=n }
@@ -338,14 +329,14 @@ open class Sesion:ComponentActivity() {
         interrupcion=i
         val modificado=t.copy(estado="INTERRUPTED")
         viaje=modificado
-        escrituras.trySend { dao.guardar(i); dao.guardar(modificado) }
+        repositorio.guardar(i,modificado)
     }
     private fun reanudarViaje() {
         val i=interrupcion?:return
         interrupcion=null
         val terminado=i.copy(fin=ahora())
         viaje=viaje?.copy(estado="ACTIVE")
-        escrituras.trySend { dao.guardar(terminado) }
+        repositorio.guardar(terminado)
     }
     private var avisoEmitido=false
     fun actualizarReloj() {
@@ -368,13 +359,13 @@ open class Sesion:ComponentActivity() {
         if(transcurrido>=proximoDescanso && preferencias[descanso]!=false) {
             proximoDescanso+=preferencias.intervaloMs()
             val a=Alerta(idViaje=t.id,tiempo=transcurrido,duracion=0,nivel="Descanso",latitud=punto?.latitud,longitud=punto?.longitud,velocidad=punto?.velocidad)
-            escrituras.trySend { dao.guardar(a) }
+            repositorio.guardar(a)
             avisoDescansoHasta=instante+7000
             if(!lectura.alarma && enPrimerPlano) decir("Considera hacer una pausa en un lugar seguro")
         }
         val actual=viaje!!.copy(transcurrido=transcurrido)
         viaje=actual
-        if(instante-ultimoGuardado>2000) { ultimoGuardado=instante; escrituras.trySend { dao.guardar(actual) } }
+        if(instante-ultimoGuardado>2000) { ultimoGuardado=instante; repositorio.guardar(actual) }
     }
     private val receptor=object:LocationCallback(){
         override fun onLocationResult(resultado:LocationResult) {
@@ -396,7 +387,7 @@ open class Sesion:ComponentActivity() {
         val p=PuntoUbicacion(idViaje=t.id,tiempo=momento,latitud=latitud,longitud=longitud,velocidad=velocidad)
         viaje=conDistancia(t,anteriorDato,p)
         punto=p
-        escrituras.trySend { dao.guardar(p) }
+        repositorio.guardar(p)
     }
     private fun conDistancia(t:Viaje,anteriorDato:PuntoUbicacion?,p:PuntoUbicacion):Viaje{
         if(anteriorDato!=null && mismoTramo(anteriorDato.tiempo,p.tiempo)) {
@@ -432,7 +423,7 @@ open class Sesion:ComponentActivity() {
                     velocidad=if(l.hasSpeed()) l.speed*3.6f else null)
                 val actualizado=conDistancia(final,ultimo,p)
                 seleccionado=actualizado
-                escrituras.trySend {dao.guardar(p);dao.guardar(actualizado)}
+                repositorio.guardar(p,actualizado)
             }
             pantalla="Informe"
         }
@@ -449,7 +440,7 @@ open class Sesion:ComponentActivity() {
             val fin=ahora()
             val final=t.copy(estado="COMPLETED",transcurrido=escalado(fin-iniciado))
             seleccionado=final
-            escrituras.trySend { dao.guardar(final) }
+            repositorio.guardar(final)
             if(!t.simulacion && preferencias[claveGps]!=false && permitido(Manifest.permission.ACCESS_COARSE_LOCATION))
                 terminarGps(final,punto,fin)
             else pantalla="Informe"
@@ -466,7 +457,7 @@ open class Sesion:ComponentActivity() {
     }
     override fun onCreate(estadoGuardado:Bundle?) {
         super.onCreate(estadoGuardado)
-        escrituras.trySend { dao.recuperar() }
+        repositorio.recuperar()
         voz=TextToSpeech(this){ if(it==TextToSpeech.SUCCESS) vozDisponible=(voz?.setLanguage(Locale.forLanguageTag("es-ES"))?:-1)>=0 }
         lifecycleScope.launch { while(true){ if(pantalla=="Cámara") actualizarReloj(); delay(200) } }
     }
