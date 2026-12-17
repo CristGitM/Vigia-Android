@@ -6,6 +6,7 @@ import com.example.viga10.data.*
 import com.example.viga10.servicios.*
 
 import android.os.Bundle
+import com.example.viga10.navegacion.NavegacionVigia
 import androidx.compose.foundation.lazy.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.viga10.data.Historial
@@ -71,54 +72,13 @@ class ActividadPrincipal:Sesion() {
                 Surface(Modifier.fillMaxSize()){
                     Column(Modifier.safeDrawingPadding()){
                         val pestanas=listOf("Inicio","Historial","Ajustes")
+                        NavegacionVigia(Modifier.weight(1f).fillMaxWidth())
                         BackHandler(pantalla!="Inicio"){
                             when {
                                 viaje!=null || pantalla=="Finalizando" -> Unit
                                 pantalla=="Cámara" -> salir()
                                 pantalla=="Informe" -> pantalla="Historial"
                                 else -> pantalla="Inicio"
-                            }
-                        }
-                        val desplazamientoHistorial=rememberLazyListState()
-                        val estados=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-                        val desplazamientoInicio=rememberLazyListState()
-                        key(pantalla){
-                            val area=Modifier.weight(1f).fillMaxWidth()
-                            if(pantalla=="Cámara" && enPrimerPlano && error.isEmpty() && etapa!="Oferta") Camara()
-                            if(pantalla=="Cámara" && viaje!=null){
-                                PanelViaje(area,requireNotNull(viaje))
-                            } else if(pantalla=="Cámara" && diagnostico){
-                                PruebaDeteccionOcular(area)
-                            } else if(pantalla=="Cámara"){
-                                AsistenteCalibracion(area)
-                            } else if(pantalla=="Ajustes"){
-                                estados.SaveableStateProvider("ajustes"){ PantallaAjustes(area) }
-                            } else if(pantalla=="Historial"){
-                                estados.SaveableStateProvider("historial"){ ListaViajes(area,desplazamientoHistorial) }
-                            } else if(pantalla=="Inicio"){
-                                Inicio(area,desplazamientoInicio)
-                            } else if(pantalla=="Finalizando"){
-                                Column(area,verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-                                    CircularProgressIndicator()
-                                    Text("Guardando destino GPS…",Modifier.padding(16.dp))
-                                }
-                            } else if(pantalla=="Ruta"){
-                                SelectorRuta(area)
-                            } else Column(area.verticalScroll(rememberScrollState()).padding(20.dp),
-                                verticalArrangement=Arrangement.spacedBy(15.dp)){
-                                Row(verticalAlignment=Alignment.CenterVertically){
-                                    if(pantalla=="Informe") TextButton({pantalla="Historial"}){Text("← Atrás")}
-                                    Text(if(pantalla=="Cámara") (if(simulacion && !diagnostico && !manual) "Simulación ×120" else "Vigía") else pantalla,
-                                        style=MaterialTheme.typography.headlineMedium)
-                                }
-                                when(pantalla){
-                                    "Informe" -> Informe()
-                                    else -> {
-                                        Text("Activa la cámara para analizar los ojos. La ubicación es opcional.")
-                                        Accion("Abrir permisos"){startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:$packageName")))}
-                                        TextButton({pantalla="Inicio"}){Text("Volver")}
-                                    }
-                                }
                             }
                         }
                         if(pantalla in pestanas) NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainer){

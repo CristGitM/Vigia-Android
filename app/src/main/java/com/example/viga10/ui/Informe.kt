@@ -15,10 +15,10 @@ import android.graphics.Paint
 import androidx.core.content.FileProvider
 import java.io.File
 
-@Composable fun ActividadPrincipal.Informe(){
+@Composable fun ActividadPrincipal.Informe(idViaje:String){
     val t=seleccionado
-    val datos by remember(t.id){
-        modelo.informe(t.id)
+    val datos by remember(idViaje){
+        modelo.informe(idViaje)
     }.collectAsState(initial=null)
     val informe=datos?:run { LinearProgressIndicator(Modifier.fillMaxWidth()); return }
     val resumen=remember(t,informe){ResumenViaje(t,informe)}
