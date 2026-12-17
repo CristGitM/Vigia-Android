@@ -10,17 +10,13 @@ import androidx.activity.viewModels
 import com.example.viga10.viewmodel.ViajeViewModel
 import android.content.pm.PackageManager
 import android.location.Location
-import android.media.*
 import android.os.*
-import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.datastore.preferences.core.*
 import androidx.lifecycle.lifecycleScope
-import com.google.android.gms.location.*
 import kotlinx.coroutines.*
-import java.util.Locale
 
 fun ahora()=SystemClock.elapsedRealtime()
 fun reloj(ms:Long)="%02d:%02d:%02d".format(ms/3600000,ms/60000%60,ms/1000%60)
@@ -94,8 +90,7 @@ open class Sesion:ComponentActivity() {
 
     fun reiniciarEscaneo(){
         if(viaje==null || !lectura.alarma) return
-        detenerAudio()
-        vibrador?.cancel()
+        detenerPrueba()
         lectura=analizador.reiniciar()
         ultimoSonido=0L
         evento=null
@@ -109,14 +104,13 @@ open class Sesion:ComponentActivity() {
 
     private val abiertos=mutableListOf<Pair<Ojos,Ojos>>()
     private val cerrados=mutableListOf<Pair<Ojos,Ojos>>()
-    private var tono:ToneGenerator?=null
-    private var volumenActual=-1
-    private var altavoz:MediaPlayer?=null
-    private var vozAlarma=false
-    private var vozDisponible=false
-    private val vibrador by lazy { getSystemService(Vibrator::class.java) }
-    private var voz:TextToSpeech?=null
-    private val gps by lazy { LocationServices.getFusedLocationProviderClient(this) }
+    private val alarmas by lazy { GestorAlarma(this){preferencias} }
+    fun detenerPrueba()=alarmas.detenerPrueba()
+    fun detenerAudio()=alarmas.detenerAudio()
+    fun probar(tipo:Int?=null)=alarmas.probar(tipo)
+    private fun decir(texto:String)=alarmas.decir(texto)
+    private fun emitirSonido(alarma:Boolean=false,perdido:Boolean=false)=alarmas.emitirSonido(alarma,perdido)
+
     fun permitido(p:String)=checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED
     private val permisos=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if(permitido(Manifest.permission.CAMERA)) preparar() else pantalla="Permiso"
@@ -174,86 +168,11 @@ open class Sesion:ComponentActivity() {
         if(nombre=="Abiertos") { abiertos.clear(); cerrados.clear(); decir("Mira al frente con los ojos abiertos") }
         if(nombre=="Cerrados") decir("Cierra los ojos")
     }
-    private fun decir(texto:String) { voz?.speak(texto,TextToSpeech.QUEUE_FLUSH,null,"guia") }
     fun restablecer(soloPerfil:Boolean){
         detenerAudio()
         modelo.restablecer(soloPerfil)
     }
 
-    fun detenerAudio(){
-        tono?.stopTone()
-        altavoz?.release()
-        altavoz=null
-        if(vozAlarma) voz?.stop()
-        vozAlarma=false
-    }
-
-    fun detenerPrueba(){
-        detenerAudio()
-        vibrador?.cancel()
-    }
-
-    private fun reproducirTono(codigo:Int,duracion:Int){
-        val volumen=preferencias.volumen()
-        if(volumenActual!=volumen || tono==null){
-            tono?.release()
-            tono=runCatching{ToneGenerator(AudioManager.STREAM_ALARM,volumen)}.getOrNull()
-            volumenActual=volumen
-        }
-        tono?.startTone(codigo,duracion)
-    }
-
-    private fun sonar(tipo:Int){
-        if(tipo==3 && vozAlarma && voz?.isSpeaking==true) return
-        detenerAudio()
-        val volumen=preferencias.volumen()/100f
-        if(tipo==3 && vozDisponible){
-            val params=Bundle().apply{
-                putInt(TextToSpeech.Engine.KEY_PARAM_STREAM,AudioManager.STREAM_ALARM)
-                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,volumen)
-            }
-            vozAlarma=voz?.speak("Atención. Cierre ocular. Detente en un lugar seguro.",TextToSpeech.QUEUE_FLUSH,params,"alarma")==TextToSpeech.SUCCESS
-            if(vozAlarma) return
-        }
-        if(tipo==1 || tipo==2){
-            val recurso=if(tipo==1) R.raw.pitido else R.raw.sirena
-            val atributos=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-            val iniciado=runCatching{
-                val equipo=MediaPlayer.create(this,recurso,atributos,0)?:return@runCatching false
-                altavoz=equipo
-                equipo.setVolume(volumen,volumen)
-                equipo.setOnCompletionListener{if(altavoz===it){altavoz=null;it.release()}}
-                equipo.start()
-                true
-            }.getOrDefault(false)
-            if(iniciado) return
-            detenerAudio()
-        }
-        reproducirTono(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD,900)
-    }
-
-    fun probar(tipo:Int?=null){
-        detenerPrueba()
-        val audio=getSystemService(AudioManager::class.java)
-        val aviso=when{
-            preferencias[claveSonido]==false -> "Sonido desactivado"
-            audio?.getStreamVolume(AudioManager.STREAM_ALARM)==0 -> "El volumen de alarmas del teléfono está en cero"
-            (tipo?:preferencias.sonido())==3 && !vozDisponible -> "Voz en español no disponible. Se usará la alarma clásica."
-            else->null
-        }
-        if(aviso!=null) android.widget.Toast.makeText(this,aviso,android.widget.Toast.LENGTH_SHORT).show()
-        if(tipo==null) emitirSonido(true)
-        else if(preferencias[claveSonido]!=false) sonar(tipo)
-    }
-
-    fun emitirSonido(alarma:Boolean=false,perdido:Boolean=false) {
-        if(preferencias[claveSonido]!=false){
-            if(alarma) sonar(preferencias.sonido())
-            else reproducirTono(if(perdido) ToneGenerator.TONE_PROP_NACK else ToneGenerator.TONE_PROP_ACK,280)
-        }
-        if(alarma && preferencias[claveVibracion]!=false) vibrador?.vibrate(VibrationEffect.createOneShot(650,100))
-    }
     fun iniciar() {
         guardarPreferencia(ofertaMostrada,true)
         if(manual) { salir(); return }
@@ -311,7 +230,7 @@ open class Sesion:ComponentActivity() {
         if(etapa!="Viaje" && !diagnostico) return
         val ojos=if(ajustes.usarGeometria) e else b
         val r=analizador.actualizar(n,ojos,ajustes)
-        if(lectura.alarma && !r.alarma) { detenerAudio(); vibrador?.cancel() }
+        if(lectura.alarma && !r.alarma) { detenerPrueba() }
         if(diagnostico) conteoPrueba=conteoPrueba.registrar(lectura,r)
         lectura=r
         if(diagnostico) { if(r.alarma && n-ultimoSonido>1100) { emitirSonido(true); ultimoSonido=n }; return }
@@ -380,19 +299,17 @@ open class Sesion:ComponentActivity() {
         viaje=actual
         if(instante-ultimoGuardado>2000) { ultimoGuardado=instante; repositorio.guardar(actual) }
     }
-    private val receptor=object:LocationCallback(){
-        override fun onLocationResult(resultado:LocationResult) {
-            val l=resultado.lastLocation?:return
+    private val ubicacion by lazy {
+        GestorUbicacion(this){l->
             val momento=l.elapsedRealtimeNanos/1000000
             if(enPrimerPlano && !simulacion && l.hasAccuracy() && l.accuracy<=80 &&
                 momento>=iniciado && ahora()-momento in 0L..15000L && momento>(punto?.tiempo?:0L))
                 agregarPunto(l.latitude,l.longitude,if(l.hasSpeed()) l.speed*3.6f else null,momento)
         }
     }
-    @Suppress("MissingPermission")
     private fun localizar() {
         if(viaje!=null && !simulacion && preferencias[claveGps]!=false && permitido(Manifest.permission.ACCESS_COARSE_LOCATION))
-            gps.requestLocationUpdates(LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY,5000).setMaxUpdateAgeMillis(0).setWaitForAccurateLocation(false).build(),receptor,Looper.getMainLooper())
+            ubicacion.iniciar()
     }
     private fun agregarPunto(latitud:Double,longitud:Double,velocidad:Float?,momento:Long=ahora()) {
         val t=viaje?:return
@@ -410,25 +327,10 @@ open class Sesion:ComponentActivity() {
         }
         return t
     }
-    @Suppress("MissingPermission")
-    private suspend fun posicionFinal():Location? {
-        val token=com.google.android.gms.tasks.CancellationTokenSource()
-        val respuesta=CompletableDeferred<Location?>()
-        return try {
-            val pedido=CurrentLocationRequest.Builder().setPriority(Priority.PRIORITY_HIGH_ACCURACY)
-                .setMaxUpdateAgeMillis(1000).setDurationMillis(3500).build()
-            gps.getCurrentLocation(pedido,token.token).addOnCompleteListener {
-                respuesta.complete(if(it.isSuccessful) it.result else null)
-            }
-            withTimeoutOrNull(4000){respuesta.await()}
-        } catch(e:SecurityException){null}
-          catch(e:IllegalStateException){null}
-          finally { token.cancel() }
-    }
     private fun terminarGps(final:Viaje,ultimo:PuntoUbicacion?,fin:Long){
         pantalla="Finalizando"
         lifecycleScope.launch{
-            val l=posicionFinal()
+            val l=ubicacion.posicionFinal()
             val momento=l?.elapsedRealtimeNanos?.div(1000000)?:0L
             if(l!=null && l.hasAccuracy() && l.accuracy<=80 && momento in (fin-1000)..(fin+4000)
                 && momento>=iniciado && momento>(ultimo?.tiempo?:0L)){
@@ -442,10 +344,8 @@ open class Sesion:ComponentActivity() {
         }
     }
     fun salir() {
-        voz?.stop()
-        detenerAudio()
-        vibrador?.cancel()
-        gps.removeLocationUpdates(receptor)
+        alarmas.detenerTodo()
+        ubicacion.detener()
         reanudarViaje()
         val t=viaje
         pantalla=if(manual || diagnostico) "Ajustes" else "Inicio"
@@ -471,7 +371,7 @@ open class Sesion:ComponentActivity() {
     override fun onCreate(estadoGuardado:Bundle?) {
         super.onCreate(estadoGuardado)
         modelo.prepararSesion()
-        voz=TextToSpeech(this){ if(it==TextToSpeech.SUCCESS) vozDisponible=(voz?.setLanguage(Locale.forLanguageTag("es-ES"))?:-1)>=0 }
+        alarmas.iniciar()
         lifecycleScope.launch { while(true){ if(pantalla=="Cámara") actualizarReloj(); delay(200) } }
     }
     override fun onResume(){ super.onResume(); enPrimerPlano=true; localizar() }
@@ -488,10 +388,10 @@ open class Sesion:ComponentActivity() {
             decir("Abre los ojos")
             cambiar("Repetir")
         }
-        gps.removeLocationUpdates(receptor)
+        ubicacion.detener()
         fotograma=null
         super.onPause()
     }
-    override fun onDestroy(){ detenerAudio(); voz?.shutdown(); tono?.release(); super.onDestroy() }
+    override fun onDestroy(){ alarmas.cerrar(); super.onDestroy() }
 }
 
