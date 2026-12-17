@@ -158,7 +158,7 @@ open class Sesion:ComponentActivity() {
 
     }
     fun configuracion():Ajustes {
-        val p=preferencias[perfil]?.split(",")?.map{it.toFloat()}?:listOf(.7f,.7f,.2f,.2f)
+        val p=leerPerfil(preferencias[perfil])
         val ajuste=(1-(preferencias[sensibilidad]?:1))*.07f
         return Ajustes(false,(p[0]+ajuste).coerceIn(.1f,.98f),(p[1]+ajuste).coerceIn(.1f,.98f))
     }
@@ -368,8 +368,8 @@ open class Sesion:ComponentActivity() {
         evento=null
         etapa=""
     }
-    override fun onCreate(estadoGuardado:Bundle?) {
-        super.onCreate(estadoGuardado)
+    override fun onCreate(savedInstanceState:Bundle?) {
+        super.onCreate(savedInstanceState)
         modelo.prepararSesion()
         alarmas.iniciar()
         lifecycleScope.launch { while(true){ if(pantalla=="Cámara") actualizarReloj(); delay(200) } }

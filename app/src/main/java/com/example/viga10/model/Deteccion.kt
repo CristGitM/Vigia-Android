@@ -89,3 +89,12 @@ fun gestoActual(ojos:Ojos?,ajustes:Ajustes,alarma:Boolean):Gesto {
         else -> Gesto.ABIERTOS
     }
 }
+
+// Los dos primeros valores son gestos de cierre y los últimos son umbrales EAR.
+// Un perfil incompleto no debe desplazar las mediciones de un ojo al otro.
+internal fun leerPerfil(texto:String?):List<Float>{
+    val valores=texto?.split(",")?.map{it.toFloatOrNull()}
+    return if(valores!=null && valores.size==4 && valores.all{it!=null && it.isFinite() && it>=0f})
+        valores.requireNoNulls()
+    else listOf(.7f,.7f,.2f,.2f)
+}

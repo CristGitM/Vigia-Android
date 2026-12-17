@@ -147,9 +147,9 @@ import kotlin.math.roundToInt
     var espera by rememberSaveable{mutableLongStateOf(ajustes.espera)}
     fun metodo(ear:Boolean){
         geometria=ear
-        val perfilActual=preferencias[perfil]?.split(",")?.mapNotNull{it.toFloatOrNull()}
-        izquierdo=if(ear)perfilActual?.getOrNull(2)?:.20f else configuracion().l
-        derecho=if(ear)perfilActual?.getOrNull(3)?:.20f else configuracion().r
+        val perfilActual=leerPerfil(preferencias[perfil])
+        izquierdo=if(ear)perfilActual[2] else configuracion().l
+        derecho=if(ear)perfilActual[3] else configuracion().r
     }
     AlertDialog(onDismissRequest=cerrar,title={Text("Opciones avanzadas")},text={
         Column(Modifier.verticalScroll(rememberScrollState())){
